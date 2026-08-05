@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0b0a0d">
+<meta name="description" content="Valódi Kodak Aerochrome infravörös hamisszín-szimuláció élő kamerára és feltöltött fotókra.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>VIPACH · Aerochrome</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+
+<div id="fatal" hidden>
+  <h1>Nem támogatott böngésző</h1>
+  <p id="fatal-msg"></p>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">VIPACH <span>·</span> Aerochrome</div>
+    <div class="tag">IR hamisszín-szimuláció</div>
+  </header>
+
+  <div id="stage-wrap">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="stage" width="1280" height="720"></canvas>
+    <img id="original" alt="" hidden>
+    <div id="flash"></div>
+    <div class="empty">
+      <div class="swatch"></div>
+      <h1>Indítsd a kamerát, vagy tölts fel egy fotót</h1>
+      <p>Az élő kép valós időben alakul át Kodak Aerochrome infravörös hamisszín-filmmé. Tartsd nyomva a képet az eredetihez.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="upload" type="button">Fotó feltöltése</button>
+    <button id="flip" type="button" title="Kamera váltása">⟲</button>
+    <button id="shutter" type="button" title="Mentés">Mentés</button>
+    <button id="torch" type="button" title="Vaku" hidden>☀</button>
+    <button id="start-camera" type="button">Kamera</button>
+    <input id="file" type="file" accept="image/*" hidden>
+    <a id="download" hidden></a>
+  </div>
+</div>
+
+<aside id="panel">
+  <button id="panel-toggle" type="button">Beállítások</button>
+  <div id="panel-body">
+    <div id="presets"></div>
+    <div id="sliders"></div>
+    <div class="panel-foot">
+      <button id="reset" type="button">Alaphelyzet</button>
+    </div>
+  </div>
+</aside>
+
+<div id="toast"></div>
+
+<script type="module" src="./src/app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+</script>
+</body>
+</html>

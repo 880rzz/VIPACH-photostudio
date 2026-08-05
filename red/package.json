@@ -1,0 +1,26 @@
+{
+  "name": "vipach-aerochrome",
+  "version": "1.0.0",
+  "description": "Kodak Aerochrome infrared false-colour simulation for live camera and photos (WebGL2, zero dependencies).",
+  "type": "module",
+  "main": "src/aerochrome.js",
+  "exports": {
+    ".": "./src/aerochrome.js",
+    "./camera": "./src/camera.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node test/colour-science.test.mjs && node test/uniforms.test.mjs",
+    "start": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "aerochrome",
+    "infrared",
+    "webgl",
+    "camera",
+    "film-simulation"
+  ],
+  "license": "MIT"
+}

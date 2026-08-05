@@ -1,0 +1,14 @@
+{
+  "name": "VIPACH Aerochrome",
+  "short_name": "Aerochrome",
+  "description": "Kodak Aerochrome infravörös hamisszín-szimuláció élő kamerára és fotókra.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0a0d",
+  "theme_color": "#0b0a0d",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
