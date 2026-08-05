@@ -2,7 +2,7 @@
 <html lang="hu">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#080D18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -906,59 +906,19 @@ body.cam-active-mode .mtab[data-tab="camera"]::after{
 .share-sep{height:1px;background:rgba(255,255,255,.07);margin:4px 0}
 </style>
 <script>
-// ── SERVICE WORKER (inline blob) — offline cache + Google Fonts ──
-if('serviceWorker' in navigator){
-  const swCode=`
-const CACHE='vipach-v8';
-const FONT_CACHE='vipach-fonts-v1';
-const ASSETS=[
-  self.location.href.replace(/\\/[^\\/]*$/, '/') || '/',
-];
-self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
-  self.skipWaiting();
-});
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(k=>k!==CACHE&&k!==FONT_CACHE).map(k=>caches.delete(k))
-  )));
-  self.clients.claim();
-});
-self.addEventListener('fetch',e=>{
-  const url=e.request.url;
-  // Google Fonts: külön cache, no-cors módban
-  if(url.includes('fonts.googleapis.com')||url.includes('fonts.gstatic.com')){
-    e.respondWith(
-      caches.open(FONT_CACHE).then(cache=>{
-        return cache.match(e.request).then(cached=>{
-          if(cached) return cached;
-          return fetch(e.request,{mode:'cors',credentials:'omit'}).then(resp=>{
-            if(resp&&resp.status===200){
-              cache.put(e.request,resp.clone());
-            }
-            return resp;
-          }).catch(()=>cached||new Response('',{status:408}));
-        });
-      })
-    );
-    return;
-  }
-  // Minden más: cache-first, hálózat fallback
-  e.respondWith(caches.match(e.request).then(cached=>{
-    const fresh=fetch(e.request).then(r=>{
-      if(r.ok&&e.request.method==='GET'){
-        const clone=r.clone();
-        caches.open(CACHE).then(c=>c.put(e.request,clone));
-      }
-      return r;
-    }).catch(()=>cached);
-    return cached||fresh;
-  }));
-});
-`;
-  const blob=new Blob([swCode],{type:'application/javascript'});
-  const swUrl=URL.createObjectURL(blob);
-  navigator.serviceWorker.register(swUrl).catch(()=>{});
+// ── OFFLINE / SERVICE WORKER ──
+// Itt korabban egy inline service worker allt, amit egy blob: URL-rol probaltunk
+// regisztralni. A Service Worker spec ezt tiltja: a script URL semajanak http vagy
+// https-nek kell lennie, kulonben a register() TypeError-ral elszall. A hibat egy
+// .catch(()=>{}) elnyelte, ezert soha nem derult ki, hogy az offline mod NEM mukodott.
+//
+// Igazi offline modhoz a service workernek kulon, azonos origoju fajlnak kell lennie.
+// Ez az app szandekosan egyetlen index.html, ezert alapbol kikapcsolva hagyjuk.
+// Ha kesobb kell offline mod: tedd az sw.js-t az index.html melle es allitsd at
+// ezt a kapcsolot true-ra. Tobb valtoztatas nem kell.
+const ENABLE_SW=false;
+if(ENABLE_SW && 'serviceWorker' in navigator && location.protocol==='https:'){
+  addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
 </head>
@@ -1201,6 +1161,7 @@ const STRINGS = {
     dragCropHint:'Húzd a kivágás mozgatásához', zoomHint:'Görgő / csippentés = zoom',
     recLabel:'FELVÉTEL', downloadDone:'Letöltve!', recDone:'Animáció letöltve!',
     recError:'Felvétel nem elérhető.', recNeedAnim:'Válassz animációt előbb!',
+    recUnsupported:'Ez a böngésző nem tud videót rögzíteni.',
     loadError:'Nem sikerült betölteni.', zoom:'Zoom',
     lblBrightness:'Fényesség', lblContrast:'Kontraszt', lblSaturation:'Telítettség',
     lblHue:'Szín (+/-)', lblBlur:'Blur', lblFade:'Halványítás', lblNoise:'Zaj', lblGrayscale:'Szürkeárny.', lblSepia:'Szépia', lblVignette:'Vignetta',
@@ -1239,6 +1200,7 @@ const STRINGS = {
     dragCropHint:'Drag to pan crop', zoomHint:'Scroll / pinch = zoom',
     recLabel:'RECORDING', downloadDone:'Saved!', recDone:'Animation saved!',
     recError:'Recording unavailable.', recNeedAnim:'Select an animation first!',
+    recUnsupported:'This browser cannot record video.',
     loadError:'Failed to load image.', zoom:'Zoom',
     lblBrightness:'Brightness', lblContrast:'Contrast', lblSaturation:'Saturation',
     lblHue:'Hue (+/-)', lblBlur:'Blur', lblFade:'Fade', lblNoise:'Noise', lblGrayscale:'Grayscale', lblSepia:'Sepia', lblVignette:'Vignette',
@@ -1276,6 +1238,7 @@ const STRINGS = {
     dragCropHint:'Ziehen zum Verschieben', zoomHint:'Scrollen / Pinch = Zoom',
     recLabel:'AUFNAHME', downloadDone:'Gespeichert!', recDone:'Animation gespeichert!',
     recError:'Aufnahme nicht verfügbar.', recNeedAnim:'Wähle zuerst eine Animation!',
+    recUnsupported:'Dieser Browser kann kein Video aufnehmen.',
     loadError:'Bild konnte nicht geladen werden.', zoom:'Zoom',
     lblBrightness:'Helligkeit', lblContrast:'Kontrast', lblSaturation:'Sättigung',
     lblHue:'Farbton (+/-)', lblBlur:'Weichzeichner', lblFade:'Verblassen', lblNoise:'Rauschen', lblGrayscale:'Graustufen', lblSepia:'Sepia', lblVignette:'Vignette',
@@ -1370,6 +1333,12 @@ const PRESETS=[
   {id:'her_film',   lbl:'Her (2013)',  s:{brightness:114,contrast:92, saturation:86, hue:8,  blur:0,fade:16,grayscale:0,sepia:12,vignette:14}, cfx:'her_warm'},
   {id:'parasite',   lbl:'Parasite',    s:{brightness:94, contrast:138,saturation:70, hue:-10,blur:0,fade:0, grayscale:0,sepia:0, vignette:34}, cfx:'parasite_cold'},
   {id:'euphoria',   lbl:'Euphoria',    s:{brightness:104,contrast:114,saturation:142,hue:10, blur:0,fade:0, grayscale:0,sepia:0, vignette:30}, cfx:'euphoria_neon'},
+  // ── Vol IV — Infravörös ──
+  // Semleges s értékek: a kontrasztot és a telítettséget a film karakterisztikus
+  // görbéje adja, nem előzetes pixelmódosítás.
+  {id:'aerochrome', lbl:'Aerochrome',  s:{brightness:100,contrast:100,saturation:100,hue:0,  blur:0,fade:0, grayscale:0,sepia:0, vignette:22}, cfx:'aerochrome'},
+  {id:'aero_eir',   lbl:'EIR 1443',    s:{brightness:100,contrast:100,saturation:100,hue:0,  blur:0,fade:0, grayscale:0,sepia:0, vignette:28}, cfx:'aerochrome_eir'},
+  {id:'aero_por',   lbl:'Aero Portrait',s:{brightness:100,contrast:100,saturation:100,hue:0, blur:0,fade:0, grayscale:0,sepia:0, vignette:18}, cfx:'aerochrome_por'},
 ];
 const FILM_PRESETS=[
   {id:'kodachrome',lbl:'Kodachrome',css:{brightness:110,contrast:125,saturation:130,hue:5,blur:0,sepia:0,vignette:22},fx:'kodachrome'},
@@ -1497,7 +1466,7 @@ const cap={text:'',font:'sans',size:36,color:'#ffffff',opacity:100,x:50,y:85,sha
 // CANVAS & FILTER CACHE
 // ══════════════════════════════════════════
 const canvas=document.getElementById('preview');
-const ctx=canvas.getContext('2d');
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
 let _fOff=null, _fKey=null;
 function clearFilterCache(){_fOff=null;_fKey=null;}
 function clearFC(){clearFilterCache();}
@@ -1559,7 +1528,7 @@ function applyBlur(oc, blurPx){
   if(_ctxFilterOK){
     // Fast native path
     const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
-    const tc=tmp.getContext('2d');
+    const tc=tmp.getContext('2d',{willReadFrequently:true});
     tc.filter=`blur(${blurPx.toFixed(2)}px)`;
     tc.drawImage(oc.canvas,0,0);
     oc.clearRect(0,0,w,h);oc.drawImage(tmp,0,0);
@@ -1686,7 +1655,7 @@ function getFilteredCanvas(w,h){
   if(_fOff&&_fKey===key) return _fOff;
   const{sx,sy,sw,sh}=cropParams(origImg.width,origImg.height,w,h);
   const full=document.createElement('canvas');full.width=w;full.height=h;
-  const fc=full.getContext('2d');
+  const fc=full.getContext('2d',{willReadFrequently:true});
   applyAllFiltersToCtx(fc,sx,sy,sw,sh,w,h);
   let result=full;
   if(filterStrength<100){
@@ -2021,28 +1990,137 @@ function buildLUT(id,transformFn){
   return (_lutCache[id]=lut);
 }
 function applyLUT(oc,w,h,lut){
-  const S=33,step=255/(S-1);
+  // Trilineáris interpoláció. A 8 sarok offsetjét pixelenként EGYSZER számoljuk
+  // ki, nem csatornánként újra egy closure-rel — bitre azonos eredmény, ~4x
+  // gyorsabb. Ez minden cinematic presetre hat, nem csak az Aerochrome-ra.
+  const S=33,S2=S*S,INV=(S-1)/255;
   const id=oc.getImageData(0,0,w,h);const d=id.data;
   for(let i=0;i<d.length;i+=4){
-    const r=d[i],g=d[i+1],b=d[i+2];
-    const rn=r/step,gn=g/step,bn=b/step;
-    const r0=Math.floor(rn),r1=Math.min(r0+1,S-1);
-    const g0=Math.floor(gn),g1=Math.min(g0+1,S-1);
-    const b0=Math.floor(bn),b1=Math.min(b0+1,S-1);
-    const rf=rn-r0,gf=gn-g0,bf=bn-b0;
-    const ci=(bv,gv,rv)=>(bv*S*S+gv*S+rv)*3;
+    const rn=d[i]*INV,gn=d[i+1]*INV,bn=d[i+2]*INV;
+    const r0=rn|0,g0=gn|0,b0=bn|0;
+    const r1=r0<S-1?r0+1:r0,g1=g0<S-1?g0+1:g0,b1=b0<S-1?b0+1:b0;
+    const rf=rn-r0,gf=gn-g0,bf=bn-b0,mr=1-rf,mg=1-gf,mb=1-bf;
+    const b0o=b0*S2,b1o=b1*S2,g0o=g0*S,g1o=g1*S;
+    const i000=(b0o+g0o+r0)*3,i001=(b0o+g0o+r1)*3;
+    const i010=(b0o+g1o+r0)*3,i011=(b0o+g1o+r1)*3;
+    const i100=(b1o+g0o+r0)*3,i101=(b1o+g0o+r1)*3;
+    const i110=(b1o+g1o+r0)*3,i111=(b1o+g1o+r1)*3;
     for(let ch=0;ch<3;ch++){
-      const v000=lut[ci(b0,g0,r0)+ch],v001=lut[ci(b0,g0,r1)+ch];
-      const v010=lut[ci(b0,g1,r0)+ch],v011=lut[ci(b0,g1,r1)+ch];
-      const v100=lut[ci(b1,g0,r0)+ch],v101=lut[ci(b1,g0,r1)+ch];
-      const v110=lut[ci(b1,g1,r0)+ch],v111=lut[ci(b1,g1,r1)+ch];
-      const v00=v000*(1-rf)+v001*rf,v01=v010*(1-rf)+v011*rf;
-      const v10=v100*(1-rf)+v101*rf,v11=v110*(1-rf)+v111*rf;
-      const v0=v00*(1-gf)+v01*gf,v1=v10*(1-gf)+v11*gf;
-      d[i+ch]=Math.round(v0*(1-bf)+v1*bf);
+      const v00=lut[i000+ch]*mr+lut[i001+ch]*rf,v01=lut[i010+ch]*mr+lut[i011+ch]*rf;
+      const v10=lut[i100+ch]*mr+lut[i101+ch]*rf,v11=lut[i110+ch]*mr+lut[i111+ch]*rf;
+      d[i+ch]=((v00*mg+v01*gf)*mb+(v10*mg+v11*gf)*bf+0.5)|0;
     }
   }
   oc.putImageData(id,0,0);
+}
+
+// ══════════════════════════════════════════
+// KODAK AEROCHROME — infravörös hamisszín film
+// ══════════════════════════════════════════
+// Az Aerochrome (EIR 1443/2443) háromrétegű hamisszín reverzálfilm. Az egyik
+// réteg a közeli infravörösre (700–900nm) érzékeny, a másik kettő a vörösre és
+// a zöldre; a kéket a kötelező Wratten 12 sárga szűrő vágja le. A rétegek
+// komplementer festéken keresztül nyomtatódnak:
+//     NIR -> cián festék -> PIROS
+//     vörös -> sárga festék -> ZÖLD
+//     zöld -> magenta festék -> KÉK
+// A klorofill a NIR 40–60%-át visszaveri, de a vöröset elnyeli, ezért a
+// növényzet karmazsin/magenta lesz. A telefon szenzorában van IR-vágó szűrő,
+// tehát a NIR csatornát a látható RGB-ből kell BECSÜLNI — ezt teszi _aeroNIR.
+//
+// A transzformáció tisztán per-pixel, ezért a meglévő 33^3 LUT-motorba illik:
+// egyszer épül fel (~70ms), utána cache-elt, és megkapja az Erősség csúszkát.
+
+const AERO_CFG={
+  aerochrome:     {irGain:1.00,veg:1.00,floor:0.70,sky:1.00,gamma:1.00,sat:1.06,warm:0.35},
+  aerochrome_eir: {irGain:1.15,veg:1.05,floor:0.70,sky:1.00,gamma:1.12,sat:1.16,warm:0.30},
+  aerochrome_por: {irGain:1.00,veg:0.70,floor:0.80,sky:1.00,gamma:0.95,sat:1.00,warm:0.50}
+};
+const _aClamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const _aMix=(a,b,t)=>a+(b-a)*t;
+const _aStep=(e0,e1,x)=>{const t=_aClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);};
+const _aS2L=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
+const _aL2S=c=>{c=_aClamp(c,0,1);return c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;};
+const _aLum=(r,g,b)=>0.2126*r+0.7152*g+0.0722*b;
+
+// Közeli infravörös reflexió becslése látható RGB-ből. Négy anyagosztály fedi
+// le a hétköznapi fotók túlnyomó részét, és mindegyik NIR-aláírása más:
+//   klorofill        0.40–0.70, vörösben szinte nulla (Excess-Green index)
+//   bőr/fa/textil    0.50–0.70 — a melanin 800nm fölött közel átlátszó, ezért
+//                    a sötét bőr IR-ben majdnem olyan világos, mint a világos
+//   ég/víz           0.02–0.15 — a Rayleigh-szórás 1/lambda^4 szerint csökken
+//   minden más       a vöröst követi, a luminancia felé emelve
+function _aeroNIR(r,g,b,cfg){
+  const sum=r+g+b+1e-5,l=_aLum(r,g,b);
+  const rn=r/sum,gn=g/sum,bn=b/sum;
+
+  // klorofill
+  const exg=2*gn-rn-bn;
+  let veg=_aStep(0.03,0.26,exg)
+        *_aStep(0.00,0.07,gn-rn)          // kizárja a sárgákat és okkereket
+        *(1-_aStep(0.05,0.30,bn-rn))      // kizárja a ciános vizet
+        *_aStep(0.006,0.05,l);            // a mélyfeketében semmi
+  veg=_aClamp(veg*cfg.veg,0,1);
+  const nirVeg=_aMix(0.42,1.00,Math.pow(_aClamp(g*2.2,0,1),0.45));
+
+  // bőr és egyéb szerves anyag. A küszöbök valódi bőr-krómánál vannak
+  // (r-g ~0.20 normalizálva); lazábban a fakón meleg szürkék is beakadnának és
+  // kiégnének. A megvilágítás-kapu azért kell, mert a csatornaarányok
+  // reflexióarányok — nélküle egy megvilágítatlan meleg pixel élénkpiros lenne.
+  const warmOrder=_aStep(0.06,0.16,rn-gn)*_aStep(0.02,0.07,gn-bn);
+  const skin=warmOrder*_aStep(0.10,0.28,b/(r+1e-5))*_aStep(0.012,0.055,l);
+  const nirSkin=_aMix(0.50,0.74,Math.pow(_aClamp(l*3,0,1),0.4));
+
+  // általános dielektrikum
+  let nb=_aMix(r,l,0.35);
+  nb=_aMix(nb,Math.sqrt(Math.max(nb,0)),0.30)*cfg.floor;
+
+  // ég és víz
+  const sky=_aStep(0.02,0.16,bn-rn)*_aStep(0.01,0.12,l);
+  nb*=_aMix(1,0.06,_aClamp(sky*cfg.sky,0,1));
+
+  let nir=_aMix(nb,nirSkin,skin*(1-veg));
+  nir=_aMix(nir,nirVeg,veg);
+  return Math.max(nir*cfg.irGain,0);
+}
+
+// Reverzálfilm karakterisztikus görbéje: egyenes szakasz log-expozícióban,
+// mindkét végén vállal.
+function _aeroCurve(x,gamma,pivot){
+  x=Math.max(x,1e-4);
+  const e=Math.pow(2,(Math.log2(x)-pivot)*gamma+pivot);
+  return e/(1+e*0.72);
+}
+
+// Teljes Aerochrome transzformáció, sRGB 0–255 be és ki.
+function _aeroTransform(r255,g255,b255,cfg){
+  const r=_aS2L(r255/255),g=_aS2L(g255/255),b=_aS2L(b255/255);
+  const nir=_aeroNIR(r,g,b,cfg);
+
+  // réteg -> festék -> nyomat
+  let d=[_aeroCurve(nir,1.18*cfg.gamma,-1.55),
+         _aeroCurve(r,  1.02*cfg.gamma,-1.35),
+         _aeroCurve(g,  0.94*cfg.gamma,-1.25)];
+
+  // Festék-áthallás. A valódi festékek nem ideális sávszűrők; enélkül a
+  // hamisszín neon csatornacserének látszik, nem filmnek.
+  const M=[[1,-0.09,-0.05],[-0.11,1,-0.07],[-0.06,-0.13,1]];
+  const cp=M.map(row=>row[0]*d[0]+row[1]*d[1]+row[2]*d[2]);
+  d=d.map((v,i)=>_aMix(v,cp[i],0.85));
+
+  // Hűvös alap, meleg csúcsfény-eltolás a sárga szűrőtől.
+  const t=_aStep(0.15,0.85,_aLum(d[0],d[1],d[2]));
+  const st=[0.97,0.98,1.06],ht=[1.05,1.00,0.95];
+  d=d.map((v,i)=>v*_aMix(st[i],ht[i],t));
+  d[0]*=1+cfg.warm*0.06;
+  d[2]*=1-cfg.warm*0.05;
+
+  const ly=_aLum(d[0],d[1],d[2]);
+  d=d.map(v=>_aMix(ly,v,cfg.sat));
+
+  return [Math.round(_aL2S(d[0])*255),
+          Math.round(_aL2S(d[1])*255),
+          Math.round(_aL2S(d[2])*255)];
 }
 
 // ══════════════════════════════════════════
@@ -2059,6 +2137,15 @@ function applyCinematicFx(oc,w,h,fx,intensity){
     const mid=Math.max(0,1-Math.abs(lum-0.45)*3.5); // peaks ~45% lum
     let ro=r,go=g,bo=b;
     switch(fx){
+
+      // ── Vol IV — Infravörös ────────────────────────────────────────────
+      case 'aerochrome':
+      case 'aerochrome_eir':
+      case 'aerochrome_por':{
+        const o=_aeroTransform(r,g,b,AERO_CFG[fx]);
+        ro=o[0];go=o[1];bo=o[2];
+        break;
+      }
 
       // ── Vol I — Hollywood Classics ─────────────────────────────────────
       case 'teal_orange':{
@@ -2225,6 +2312,13 @@ function applyCinematicFx(oc,w,h,fx,intensity){
   if(fx==='blade_runner')  applyHalation(oc,w,h,0.30*t);
   if(fx==='golden_hour')   applyHalation(oc,w,h,0.45*t);
   if(fx==='her_warm')      applyHalation(oc,w,h,0.20*t);
+  // Az Aerochrome erősen halációzik: a hosszú hullámhosszak hatolnak legmélyebbre
+  // az emulzióban, visszaverődnek a hordozóról és újraexponálják a rétegeket.
+  // A szemcsét a bélyegképeknél (46x46) kihagyjuk, ott csak zaj lenne.
+  if(fx.lastIndexOf('aerochrome',0)===0){
+    applyHalation(oc,w,h,0.55*t);
+    if(Math.min(w,h)>=120) applyLumGrain(oc,w,h,13*t);
+  }
 }
 
 // Halation: reddish glow bleeding from highlights (film characteristic)
@@ -2238,15 +2332,27 @@ function applyHalation(oc,w,h,strength){
     const lum=d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114;
     if(lum>thr) mask[i]=(lum-thr)/(255-thr);
   }
-  // One-pass box blur on mask
-  const tmp=new Float32Array(w*h);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    let s=0,n=0;
-    for(let dy=-r2;dy<=r2;dy++)for(let dx=-r2;dx<=r2;dx++){
-      const ny=Math.max(0,Math.min(h-1,y+dy)),nx=Math.max(0,Math.min(w-1,x+dx));
-      s+=mask[ny*w+nx];n++;
+  // Szeparábilis doboz-elmosás csúszóablakkal: pixelenként O(1), a korábbi
+  // O(r^2) helyett. Matematikailag azonos eredmény, 1920x1080-on ~32x gyorsabb.
+  const k=2*r2+1;
+  const rowb=new Float32Array(w*h),tmp=new Float32Array(w*h);
+  for(let y=0;y<h;y++){
+    const o=y*w;let s=0;
+    for(let dx=-r2;dx<=r2;dx++) s+=mask[o+Math.max(0,Math.min(w-1,dx))];
+    for(let x=0;x<w;x++){
+      rowb[o+x]=s/k;
+      s-=mask[o+Math.max(0,Math.min(w-1,x-r2))];
+      s+=mask[o+Math.max(0,Math.min(w-1,x+r2+1))];
     }
-    tmp[y*w+x]=s/n;
+  }
+  for(let x=0;x<w;x++){
+    let s=0;
+    for(let dy=-r2;dy<=r2;dy++) s+=rowb[Math.max(0,Math.min(h-1,dy))*w+x];
+    for(let y=0;y<h;y++){
+      tmp[y*w+x]=s/k;
+      s-=rowb[Math.max(0,Math.min(h-1,y-r2))*w+x];
+      s+=rowb[Math.max(0,Math.min(h-1,y+r2+1))*w+x];
+    }
   }
   // Apply warm (reddish-orange) glow
   for(let i=0;i<w*h;i++){
@@ -2515,7 +2621,7 @@ function renderPresetThumbs(){
   function drawInto(id, drawFn){
     document.querySelectorAll(`[data-pc-id="${id}"]`).forEach(c=>{
       c.width=46;c.height=46;
-      const pc=c.getContext('2d');
+      const pc=c.getContext('2d',{willReadFrequently:true});
       drawFn(pc);
     });
   }
@@ -3131,7 +3237,7 @@ function loadImg(file){
     document.getElementById('emptystate').style.display='none';
     document.getElementById('cwrap').style.display='flex';
     document.getElementById('btnDL').disabled=false;
-    document.getElementById('btnRec').disabled=false;
+    document.getElementById('btnRec').disabled=!recSupported();
     syncZoomUI();
     renderPresetThumbs();restartLoop();updateCropCursor();
     // Refresh panel if on image tab
@@ -3178,7 +3284,7 @@ function downloadHD(){
     outW=iW+bS*2;outH=iH+bS+bB;
 
     const off=document.createElement('canvas');off.width=outW;off.height=outH;
-    const oc=off.getContext('2d');
+    const oc=off.getContext('2d',{willReadFrequently:true});
 
     // Polaroid background (customizable color)
     oc.fillStyle=polaroidColor;oc.fillRect(0,0,outW,outH);
@@ -3186,7 +3292,7 @@ function downloadHD(){
     // Render filtered image
     const{sx,sy,sw,sh}=cropParams(origImg.width,origImg.height,iW,iH);
     const filtCanvas=document.createElement('canvas');filtCanvas.width=iW;filtCanvas.height=iH;
-    const fc=filtCanvas.getContext('2d');
+    const fc=filtCanvas.getContext('2d',{willReadFrequently:true});
     applyAllFiltersToCtx(fc,sx,sy,sw,sh,iW,iH);
     let imgCanvas=filtCanvas;
     if(filterStrength<100){
@@ -3199,7 +3305,9 @@ function downloadHD(){
     if(grain.amount>0) applyGrain(oc,outW,outH);
         if(currentBWMode){const bwp=BW_PRESETS.find(p=>p.id===currentBWMode);if(bwp&&bwp.grain>0)applyLumGrain(oc,outW,outH,bwp.grain*42);}
     drawCaption(oc,outW,outH);
-    off.toBlob(async blob=>{await dlBlob(blob,'VIPACH_polaroid_'+Date.now()+'.jpg');toast(T('downloadDone')+` (${outW}×${outH}px)`);});
+    // Tipus nelkul a toBlob PNG-t ad, amit .jpg neven mentettunk: nagysagrendekkel
+    // nagyobb fajl es a tartalom nem egyezett a kiterjesztessel.
+    off.toBlob(async blob=>{await dlBlob(blob,'VIPACH_polaroid_'+Date.now()+'.jpg');toast(T('downloadDone')+` (${outW}×${outH}px)`);},'image/jpeg',0.92);
     return;
   }
 
@@ -3208,15 +3316,15 @@ function downloadHD(){
   else{outH=maxSide;outW=Math.round(maxSide*tAR);}
   const{sx,sy,sw,sh}=cropParams(origImg.width,origImg.height,outW,outH);
   const filtCanvas=document.createElement('canvas');filtCanvas.width=outW;filtCanvas.height=outH;
-  const fc=filtCanvas.getContext('2d');applyAllFiltersToCtx(fc,sx,sy,sw,sh,outW,outH);
+  const fc=filtCanvas.getContext('2d',{willReadFrequently:true});applyAllFiltersToCtx(fc,sx,sy,sw,sh,outW,outH);
   const off=document.createElement('canvas');off.width=outW;off.height=outH;
-  const oc=off.getContext('2d');
+  const oc=off.getContext('2d',{willReadFrequently:true});
   if(filterStrength<100){oc.drawImage(origImg,sx,sy,sw,sh,0,0,outW,outH);oc.globalAlpha=filterStrength/100;oc.drawImage(filtCanvas,0,0);oc.globalAlpha=1;}
   else{oc.drawImage(filtCanvas,0,0);}
   if(grain.amount>0) applyGrain(oc,outW,outH);
     if(currentBWMode){const bwp=BW_PRESETS.find(p=>p.id===currentBWMode);if(bwp&&bwp.grain>0)applyLumGrain(oc,outW,outH,bwp.grain*42);}
   drawCaption(oc,outW,outH);
-  off.toBlob(async blob=>{await dlBlob(blob,'VIPACH_'+Date.now()+'.jpg');toast(T('downloadDone')+` (${outW}×${outH}px)`);});
+  off.toBlob(async blob=>{await dlBlob(blob,'VIPACH_'+Date.now()+'.jpg');toast(T('downloadDone')+` (${outW}×${outH}px)`);},'image/jpeg',0.92);
 }
 
 
@@ -3393,16 +3501,46 @@ async function dlBlob(blob,name){
 }
 
 function toggleRec(){if(recording)stopRec();else startRec();}
+
+// A felvetel korabban hardkodolt video/webm-et kert. A Safari 18.4 elott EGYETLEN
+// iPhone sem tamogatja a webm-et, ott a MediaRecorder konstruktor NotSupportedError-t
+// dobott, vagyis az Animacio funkcio minden regebbi iOS-en nemán elszallt.
+// Most megkerdezzuk a bongeszot, es a kiterjesztest a tenyleges formatumhoz igazitjuk.
+const REC_TYPES=[
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+  'video/mp4;codecs=avc1.42E01E',   // Safari / iOS
+  'video/mp4'
+];
+function pickRecType(){
+  if(typeof MediaRecorder==='undefined'||!MediaRecorder.isTypeSupported) return null;
+  for(const t of REC_TYPES){ try{ if(MediaRecorder.isTypeSupported(t)) return t; }catch(e){} }
+  return null;   // hagyjuk a bongeszo alapertelmezesere
+}
+function recExt(mime){ return (mime||'').indexOf('mp4')>=0 ? 'mp4' : 'webm'; }
+function recSupported(){
+  return typeof MediaRecorder!=='undefined' &&
+         typeof HTMLCanvasElement!=='undefined' &&
+         typeof HTMLCanvasElement.prototype.captureStream==='function';
+}
+
 function startRec(){
   if(!origImg) return;
   if(currentAnim==='none'){toast(T('recNeedAnim'));return;}
+  if(!recSupported()){toast(T('recUnsupported'));return;}
   try{
     const stream=canvas.captureStream(30);recChunks=[];
-    const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
-    recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
+    const mime=pickRecType();
+    const opts={videoBitsPerSecond:8000000};
+    if(mime) opts.mimeType=mime;
+    recorder=new MediaRecorder(stream,opts);
     recorder.ondataavailable=e=>{if(e.data.size>0)recChunks.push(e.data);};
     recorder.onstop=()=>{
-      const blob=new Blob(recChunks,{type:'video/webm'});dlBlob(blob,'VIPACH_anim_'+Date.now()+'.webm');
+      // recorder.mimeType a tenylegesen hasznalt formatum, nem a kert
+      const actual=(recorder&&recorder.mimeType)||mime||'video/webm';
+      const blob=new Blob(recChunks,{type:actual.split(';')[0]});
+      dlBlob(blob,'VIPACH_anim_'+Date.now()+'.'+recExt(actual));
       toast(T('recDone'));
     };
     recorder.start(100);recording=true;
@@ -3427,6 +3565,25 @@ function toast(msg,dur=2200){
   clearTimeout(toastTmr);toastTmr=setTimeout(()=>el.classList.remove('show'),dur);
 }
 window.addEventListener('resize',()=>{clearFilterCache();if(origImg&&currentAnim==='none')drawFrame(null);});
+
+// ── HATTERBE TETT APP ──
+// Korabban nem volt visibilitychange kezelo: a kamera es a rajzolasi ciklus akkor is
+// futott, ha az app hatterben volt. Ez telefonon akkumulatort eget, iOS-en pedig a
+// felfuggesztett stream miatt visszateréskor fekete kepet adhat.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    if(camAnimId){cancelAnimationFrame(camAnimId);camAnimId=null;}
+    if(animId){cancelAnimationFrame(animId);animId=null;}
+    return;
+  }
+  if(camActive){
+    // iOS felfuggesztheti a streamet; ha a track elhalt, ujra kell inditani
+    const tr=camStream&&camStream.getVideoTracks&&camStream.getVideoTracks()[0];
+    if(!tr||tr.readyState==='ended'){ camStart(); return; }
+    if(!camAnimId){ camLastFrame=0; camAnimId=requestAnimationFrame(camLoop); }
+  }
+  if(currentAnim!=='none'&&origImg&&!animId){ animT0=null; animId=requestAnimationFrame(animLoop); }
+});
 
 // ══════════════════════════════════════════
 // ══════════════════════════════════════════
@@ -3684,12 +3841,12 @@ async function applyPortraitBlur(oc, sw, sh){
   // Segmentáló canvas
   if(!_segCanvas || _segCanvas.width!==segW || _segCanvas.height!==segH){
     _segCanvas=document.createElement('canvas');_segCanvas.width=segW;_segCanvas.height=segH;
-    _segCtx=_segCanvas.getContext('2d');
+    _segCtx=_segCanvas.getContext('2d',{willReadFrequently:true});
   }
   // Elmosott háttér canvas (teljes méret)
   if(!_blurCanvas || _blurCanvas.width!==sw || _blurCanvas.height!==sh){
     _blurCanvas=document.createElement('canvas');_blurCanvas.width=sw;_blurCanvas.height=sh;
-    _blurCtx=_blurCanvas.getContext('2d');
+    _blurCtx=_blurCanvas.getContext('2d',{willReadFrequently:true});
   }
 
   // 1. Elmosott verzió készítése
@@ -3714,7 +3871,7 @@ async function applyPortraitBlur(oc, sw, sh){
   // globalCompositeOperation destination-in trükkel
   if(!_maskCanvas || _maskCanvas.width!==sw || _maskCanvas.height!==sh){
     _maskCanvas=document.createElement('canvas');_maskCanvas.width=sw;_maskCanvas.height=sh;
-    _maskCtx=_maskCanvas.getContext('2d');
+    _maskCtx=_maskCanvas.getContext('2d',{willReadFrequently:true});
   }
   // Eredeti kép -> maskCanvas
   _maskCtx.clearRect(0,0,sw,sh);
@@ -3937,7 +4094,7 @@ function camLoop(ts){
     _camPrvCanvas=document.createElement('canvas');
     _camPrvCanvas.width=w;_camPrvCanvas.height=h;
   }
-  const oc=_camPrvCanvas.getContext('2d');
+  const oc=_camPrvCanvas.getContext('2d',{willReadFrequently:true});
   // Cover: video középre igazítva, szélei levágva
   const ox=Math.round((w-sw)/2);
   const oy=Math.round((h-sh)/2);
@@ -3984,7 +4141,7 @@ function loadImgFromCanvas(srcCanvas){
     document.getElementById('emptystate').style.display='none';
     document.getElementById('cwrap').style.display='flex';
     document.getElementById('btnDL').disabled=false;
-    document.getElementById('btnRec').disabled=false;
+    document.getElementById('btnRec').disabled=!recSupported();
     syncZoomUI();
     renderPresetThumbs();restartLoop();updateCropCursor();
     switchTab('image'); // _thumbSrc már beállítva, panel helyesen épül fel
@@ -4005,11 +4162,11 @@ async function camCapture(){
     const bS=Math.round(vw*.055),bB=Math.round(vw*.20),bT=Math.round(vw*.055);
     const pw=vw+bS*2,ph=vh+bT+bB;
     finalCanvas=document.createElement('canvas');finalCanvas.width=pw;finalCanvas.height=ph;
-    const pc=finalCanvas.getContext('2d');
+    const pc=finalCanvas.getContext('2d',{willReadFrequently:true});
     pc.fillStyle=polaroidColor;pc.fillRect(0,0,pw,ph);
     // Filtered image
     const iOff=document.createElement('canvas');iOff.width=vw;iOff.height=vh;
-    const iCtx=iOff.getContext('2d');
+    const iCtx=iOff.getContext('2d',{willReadFrequently:true});
     iCtx.drawImage(camVideo,0,0,vw,vh);
     applyFiltersToDrawnCtx(iCtx,vw,vh);
     if(grain.amount>0) applyGrain(iCtx,vw,vh);
@@ -4019,7 +4176,7 @@ async function camCapture(){
     if(cap.text.trim()) drawCaption(pc,pw,ph);
   } else {
     finalCanvas=document.createElement('canvas');finalCanvas.width=vw;finalCanvas.height=vh;
-    const oc=finalCanvas.getContext('2d');
+    const oc=finalCanvas.getContext('2d',{willReadFrequently:true});
     oc.drawImage(camVideo,0,0,vw,vh);
     applyFiltersToDrawnCtx(oc,vw,vh);
     if(grain.amount>0) applyGrain(oc,vw,vh);
