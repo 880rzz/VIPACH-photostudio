@@ -2,9 +2,15 @@
 
 Minden az `index.html`-ben van, 9 lokalizált ponton, +143 sor. Semmi más nem módosult.
 
-## Az új szűrő
+## Az új szűrő — hol találod
 
-A **Szűrők → Alap** listába három preset került, a „Vol IV — Infravörös" csoportba:
+**Szűrők** fül → **Cinematic** szekció → a vízszintesen görgethető preset-lista **legvégén**.
+
+Mobilon a Szűrők az alsó fülsávban van, asztali gépen a bal oldali panelen. A lista elején a Normal / Teal+Orange / Wes Anderson… presetek vannak; görgesd végig jobbra, az Euphoria után jön a három új.
+
+Fölötte a **Szűrő erőssége** csúszkával keverhető vissza az eredeti kép — 0% és 100% között bármi.
+
+Három preset került be:
 
 | preset | mire jó |
 |---|---|
@@ -125,6 +131,30 @@ Nem volt `visibilitychange` kezelő: az app háttérbe tétele után a kamera é
 ## `willReadFrequently`
 
 24 canvas kontextus közül egy sem adta meg, pedig 11 helyen olvasunk pixelt. Enélkül a böngésző GPU-oldali buffert használ, és minden `getImageData` egy GPU→CPU visszaolvasás — Chrome ezt konzolfigyelmeztetéssel jelzi is. A 15 ténylegesen pixelt olvasó kontextus megkapta a jelzőt; a csak rajzoló canvasokat (fullscreen tükör, szövegelőnézet) nem bántottam, mert ott a CPU-oldali buffer lassítana. *A nyereséget nem mértem — böngésző kellene hozzá.*
+
+## A kioldás mást mentett, mint amit az előnézet mutatott
+
+Élő kamerában a `canvasSize()` **négyzet** vásznat ad, a `camLoop` pedig cover-módon tölti ki: a videó szélei lelógnak a vászonról, tehát a képernyőn egy középre igazított négyzet kivágás látszik.
+
+A `camCapture` viszont a **teljes natív képkockát** mentette, vágás nélkül:
+
+```js
+oc.drawImage(camVideo,0,0,vw,vh);   // 1920×1080, pedig az előnézet 1080×1080-at mutatott
+```
+
+Egy 1920×1080-as kameránál ez azt jelenti, hogy a mentett kép **44%-a olyan tartalom volt, amit az előnézet sosem mutatott** — és a polaroid keret is ezt a vágatlan képet fogta körbe, nem azt, amit bekereteztél.
+
+Most a `camCropRect()` kiszámolja ugyanazt a középre igazított kivágást, amit az előnézet mutat — a hiteles forrás maga az előnézeti vászon aránya —, és teljes szenzorfelbontásban menti. Nincs felnagyítás: az 1920×1080-as kamerából 1080×1080 lesz, nem felskálázott négyzet.
+
+Ellenőrizve a `camLoop` cover-logikájának visszavetítésével, hat felbontás- és arány-kombináción:
+
+```
+1920x1080 video, négyzet előnézet    -> 1080x1080 @ 420,0     ok
+1280x720  video, négyzet előnézet    ->  720x 720 @ 280,0     ok
+1080x1920 álló videó, négyzet        -> 1080x1080 @ 0,420     ok
+1440x1080 (4:3), négyzet             -> 1080x1080 @ 180,0     ok
+1920x1080 video, 16:9 előnézet       -> 1920x1080 @ 0,0       ok
+```
 
 ## Nagyítás
 
