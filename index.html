@@ -114,7 +114,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
   body.cam-fs-mode #m-footer{display:none!important}
 }
 #cam-fs-bar{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:22px;padding:16px 24px 32px;background:linear-gradient(transparent,rgba(0,0,0,.7));z-index:2}
-#cam-fs-badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:3px 14px;border-radius:20px;letter-spacing:.1em;animation:blnk 1.4s infinite}
+#cam-fs-badge{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:3px 14px;border-radius:20px;letter-spacing:.1em;animation:blnk 1.4s infinite}
 
 /* ── HEADER LIVE BADGE ── */
 #hdr-live-badge{
@@ -172,8 +172,12 @@ body.portrait-active #cam-portrait-ctrl-btn{
   background:rgba(8,13,24,.97);
   backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
   border-bottom:1px solid rgba(255,255,255,.06);
-  padding:0 14px;
-  height:var(--hdr);
+  /* A viewport-fit=cover miatt a tartalom felmegy a statuszsav / notch ala,
+     ezert a header felso paddingja a keszulek biztonsagos zonajat koveti.
+     A box-sizing:border-box miatt a magassagot is noveljuk ugyanennyivel,
+     kulonben a sav belseje osszenyomodna. */
+  padding:env(safe-area-inset-top,0px) 14px 0;
+  height:calc(var(--hdr) + env(safe-area-inset-top,0px));
   display:flex;align-items:center;
   justify-content:space-between;
   flex-shrink:0;gap:8px;
@@ -825,8 +829,8 @@ body.cam-active-mode .mtab[data-tab="camera"]::after{
   .mobile-panel{order:2;flex:1;background:var(--bg);display:flex;flex-direction:column;gap:0;min-height:0;overflow:hidden;}
   #m-footer{display:flex;order:4;padding:10px 14px 12px}
   .hdr{
-    padding:0 10px;
-    height:var(--hdr);
+    padding:env(safe-area-inset-top,0px) 10px 0;
+    height:calc(var(--hdr) + env(safe-area-inset-top,0px));
     gap:6px;
   }
   /* Mobilon: logo kompakt, minden egy sorban */
@@ -1702,11 +1706,21 @@ function canvasSize(){
     // Polaroid outer AR: inner image (selected AR or original image AR) + borders
     // Ha 'original', akkor a kép tényleges arányát használjuk (nem négyzetből)
     const innerAR=arNum(currentAR)??(origImg ? origImg.width/origImg.height : imgAR);
-    // bS = 5.5% of outer width, bB = 20% of outer width, bT = 5.5%
-    // innerW = outerW*(1-0.11), innerH = outerH - outerW*0.255
-    // innerAR = innerW/innerH => solve for outerW/outerH
-    // outerAR = innerAR*(1-0.11) / (1 - innerAR*0.255) -- if innerAR*0.255 < 1
-    const outerAR=(innerAR*0.89)/(1-innerAR*0.255);
+    // A drawFrame a kereteket a KULSO szelesseg aranyaban szamolja:
+    //   bS = 0.055*W oldalt (ketszer), bT = 0.055*W felul, bB = 0.20*W alul
+    //   innerW = W - 0.11*W = 0.89*W
+    //   innerH = H - 0.255*W
+    // Ebbol innerAR = 0.89*W / (H - 0.255*W), amit W/H-ra rendezve:
+    //   H = W*(0.89/innerAR + 0.255)   =>   W/H = innerAR / (0.89 + 0.255*innerAR)
+    //
+    // A korabbi keplet (innerAR*0.89)/(1-innerAR*0.255) volt, ami rossz iranyba
+    // rendezte az egyenletet: negyzetes kepnel 1.195-ot adott 0.873 helyett, vagyis
+    // az elonezet szeles fekvo vasznat kapott allo polaroid helyett. Emiatt a belso
+    // teglalap aranya nem egyezett a kepevel, a kep tulvagodott, es a keret nem ult
+    // korbe egyenletesen. 3.92 folotti innerAR-nal a nevezo elojelet valtott, ami
+    // negativ vaszonmeretet adott. Az export (downloadHD) mindig helyesen szamolt,
+    // ezert tert el az elonezet a mentett kaptol.
+    const outerAR=innerAR/(0.89+0.255*innerAR);
     let w,h;
     if(outerAR>=1){w=Math.min(maxW2,maxH2*outerAR);h=w/outerAR;}
     else{h=Math.min(maxH2,maxW2/outerAR);w=h*outerAR;}
@@ -2042,6 +2056,9 @@ const _aStep=(e0,e1,x)=>{const t=_aClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);
 const _aS2L=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);
 const _aL2S=c=>{c=_aClamp(c,0,1);return c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;};
 const _aLum=(r,g,b)=>0.2126*r+0.7152*g+0.0722*b;
+// Lagy terdhajlat: monoton no, sosem lapul ki, k fele tart. Ez valtja a korabbi
+// clamp()-et, ami a vilagos reszeket egyetlen ertekre lapitotta.
+const _aSoft=(x,k)=>x/(1+x/k);
 
 // Közeli infravörös reflexió becslése látható RGB-ből. Négy anyagosztály fedi
 // le a hétköznapi fotók túlnyomó részét, és mindegyik NIR-aláírása más:
@@ -2053,34 +2070,53 @@ const _aLum=(r,g,b)=>0.2126*r+0.7152*g+0.0722*b;
 function _aeroNIR(r,g,b,cfg){
   const sum=r+g+b+1e-5,l=_aLum(r,g,b);
   const rn=r/sum,gn=g/sum,bn=b/sum;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  const chroma=(mx-mn)/(sum+1e-5);
 
+  // ── 1. anyagosztaly felismerese (csak aranyokbol, fenyerotol fuggetlenul) ──
   // klorofill
   const exg=2*gn-rn-bn;
   let veg=_aStep(0.03,0.26,exg)
-        *_aStep(0.00,0.07,gn-rn)          // kizárja a sárgákat és okkereket
-        *(1-_aStep(0.05,0.30,bn-rn))      // kizárja a ciános vizet
-        *_aStep(0.006,0.05,l);            // a mélyfeketében semmi
+        *_aStep(0.00,0.07,gn-rn)          // kizarja a sargakat es okkereket
+        *(1-_aStep(0.05,0.30,bn-rn));     // kizarja a cianos vizet
   veg=_aClamp(veg*cfg.veg,0,1);
-  const nirVeg=_aMix(0.42,1.00,Math.pow(_aClamp(g*2.2,0,1),0.45));
 
-  // bőr és egyéb szerves anyag. A küszöbök valódi bőr-krómánál vannak
-  // (r-g ~0.20 normalizálva); lazábban a fakón meleg szürkék is beakadnának és
-  // kiégnének. A megvilágítás-kapu azért kell, mert a csatornaarányok
-  // reflexióarányok — nélküle egy megvilágítatlan meleg pixel élénkpiros lenne.
+  // bor es egyeb szerves anyag. A kuszobok valodi bor-kromanal vannak
+  // (r-g ~0.20 normalizalva); lazabban a fakon meleg szurkek is beakadnanak.
   const warmOrder=_aStep(0.06,0.16,rn-gn)*_aStep(0.02,0.07,gn-bn);
-  const skin=warmOrder*_aStep(0.10,0.28,b/(r+1e-5))*_aStep(0.012,0.055,l);
-  const nirSkin=_aMix(0.50,0.74,Math.pow(_aClamp(l*3,0,1),0.4));
+  const skin=warmOrder*_aStep(0.10,0.28,b/(r+1e-5));
 
-  // általános dielektrikum
-  let nb=_aMix(r,l,0.35);
-  nb=_aMix(nb,Math.sqrt(Math.max(nb,0)),0.30)*cfg.floor;
-
-  // ég és víz
+  // eg es viz: a Rayleigh-szoras 1/lambda^4 szerint csokken, IR-ben elhanyagolhato
   const sky=_aStep(0.02,0.16,bn-rn)*_aStep(0.01,0.12,l);
-  nb*=_aMix(1,0.06,_aClamp(sky*cfg.sky,0,1));
 
-  let nir=_aMix(nb,nirSkin,skin*(1-veg));
-  nir=_aMix(nir,nirVeg,veg);
+  // ── 2. NIR = megvilagitas x NIR-reflexio ──
+  // Ez a lenyeg. A korabbi valtozat a NIR-t kozvetlenul az anyagosztalyhoz kotott
+  // szuk savba kepezte (pl. bornel 0.50-0.74 kozé), ráadásul clamp()-pel, ami
+  // telitodott. Ezzel eldobtuk a megvilagitas informaciot — vagyis pont a kep
+  // arnyekolasat es texturajat. Meresben egy bor-rampa felso feleben a bemeneti
+  // 87 szintbol 3 maradt: az arc egyetlen lapos folttá vált, ami "ujrarajzolt"
+  // hatast keltett.
+  //
+  // A reflexio anyagfuggo es kozel allando; a filmre erkezo sugarzas viszont a
+  // megvilagitassal aranyos. Ezert a megvilagitast becsuljuk a jellemzo lathato
+  // reflexiobol, es azzal szorzunk. Igy a kimenet vegig monoton kovet i a bemenetet.
+  const illumVeg =g/0.12;                          // levelzold reflexioja ~12%
+  const melanin  =_aStep(0.25,0.50,chroma);        // sotetebb bor telitettebb kroma
+  const illumSkin=r/_aMix(0.45,0.16,melanin);      // bor vorosreflexioja
+  const illumGen =_aMix(r,l,0.35)/0.55;
+
+  // a generikus felulet NIR-reflexioja, egre/vizre lenyomva
+  const genRefl=cfg.floor*_aMix(1,0.06,_aClamp(sky*cfg.sky,0,1));
+
+  // Lagy terdhajlat clamp helyett: a csucsfenyek folyamatosan gurulnak ki,
+  // nem ragadnak be egyetlen ertekre.
+  // A szorzok mert NIR-reflexiok: normal expozicion megvilagitott levelre ~0.55,
+  // borre ~0.60 john ki, ami a szakirodalmi tartomanyok kozepe. A terdhajlat 2.5,
+  // eleg magas ahhoz, hogy a csucsfenyekben is maradjon rajzolat.
+  const KNEE=2.5;
+  let nir=_aSoft(illumGen*genRefl,KNEE);
+  nir=_aMix(nir,_aSoft(illumSkin*0.77,KNEE),skin*(1-veg));
+  nir=_aMix(nir,_aSoft(illumVeg*0.70,KNEE),veg);
   return Math.max(nir*cfg.irGain,0);
 }
 
