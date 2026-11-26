@@ -28,3 +28,13 @@ a.studio-privacy{color:var(--accent);text-underline-offset:.2em}
 #shareMenu[inert]{visibility:hidden}
 #shareMenu{min-inline-size:min(220px,calc(100vw - 24px))}
 @media(max-width:480px){.hdr .lang-sep{display:none}.hdr .logo{min-inline-size:0;flex:1 1 auto;gap:4px}.hdr .logo-text{font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.hdr .logo-badge{display:none}.hdr .help-ico-btn{margin-inline-start:0}.hdr .hdr-right{gap:4px}}
+
+/* On phones, fit native touch areas without overlapping the preview. */
+@media(max-width:480px){
+  .hdr{gap:6px;padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px))}
+  .hdr .lang-btn,.hdr #btnDL{inline-size:44px;min-inline-size:44px;block-size:44px;min-block-size:44px}
+  .hdr .lang-btn{line-height:1;padding:0}
+  .hdr #btnDL{justify-content:center;padding:0 4px}
+  .hdr .logo-text-short{min-inline-size:0}
+}
+.studio-mobile-formats{color:var(--text2);font-size:.85rem;line-height:1.45;text-align:center;margin:.5rem auto;padding-inline:.5rem}
