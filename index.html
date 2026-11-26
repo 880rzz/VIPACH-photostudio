@@ -3821,6 +3821,8 @@ let _segCanvas = null, _segCtx = null;
 let _maskCanvas = null, _maskCtx = null;
 let _blurCanvas = null, _blurCtx = null;
 
+// Keep the optional script, WebAssembly and model on the same tested release.
+const PORTRAIT_ASSET_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747';
 async function initSegmenter(){
   const loadingEl = document.getElementById('cam-portrait-loading');
   if(loadingEl) loadingEl.style.display='block';
@@ -3829,14 +3831,14 @@ async function initSegmenter(){
     if(typeof SelfieSegmentation === 'undefined'){
       await new Promise((res,rej)=>{
         const s=document.createElement('script');
-        s.src='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js';
+        s.src=PORTRAIT_ASSET_ROOT+'/selfie_segmentation.js';
         s.crossOrigin='anonymous';
         s.onload=res; s.onerror=rej;
         document.head.appendChild(s);
       });
     }
     _segmenter = new SelfieSegmentation({locateFile: f =>
-      `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${f}`
+      `${PORTRAIT_ASSET_ROOT}/${f}`
     });
     _segmenter.setOptions({
       modelSelection: 1, // 1 = landscape model (pontosabb)
