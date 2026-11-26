@@ -11,3 +11,20 @@
 @media(max-width:360px){.hdr{padding-inline:8px;gap:4px}.hdr-right{gap:4px}.lang-btn{padding-inline:4px}}
 
 @media(max-width:360px){.hdr>.logo{min-inline-size:0;flex:1 1 auto}.hdr .logo-text{font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.hdr-right{flex:0 0 auto}.hdr-right :is(#btnRec,#btnDL){padding-inline:6px}}
+
+
+/* Make opening a file discoverable without dragging or a mouse. */
+.studio-sr-only{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#emptystate{width:min(100%,30rem);padding:clamp(14px,4vw,28px);color:var(--text2)}
+#emptystate .empty-ico{color:var(--accent)}
+#emptystate .studio-open-image{min-block-size:44px;border-radius:5px;padding-inline:18px;font-weight:700}
+#studio-image-hint{line-height:1.4}
+button.upzone{color:inherit;font:inherit}
+a.studio-privacy{color:var(--accent);text-underline-offset:.2em}
+:where(.hdr,.carea,.sidebar,#m-panel,#help-modal,#m-tabs) :where(button,a,input):focus-visible{outline:2px solid #f8dc8a;outline-offset:2px}
+.help-ico-btn,.help-close{min-inline-size:44px;min-block-size:44px}
+.lang-btn{min-inline-size:32px;min-block-size:36px}
+#btnDL,#btnRec{min-inline-size:38px;min-block-size:36px}
+#shareMenu[inert]{visibility:hidden}
+#shareMenu{min-inline-size:min(220px,calc(100vw - 24px))}
+@media(max-width:480px){.hdr .lang-sep{display:none}.hdr .logo{min-inline-size:0;flex:1 1 auto;gap:4px}.hdr .logo-text{font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.hdr .logo-badge{display:none}.hdr .help-ico-btn{margin-inline-start:0}.hdr .hdr-right{gap:4px}}
