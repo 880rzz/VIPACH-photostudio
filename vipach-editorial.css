@@ -1,0 +1,13 @@
+/* Editor preview only: exported pixels and crop coordinates remain unchanged. */
+:root{--vipach-media-radius:5px}
+#preview,#img-fs-canvas,#cam-fs-canvas,:where(img,video),canvas[data-pc-id]{border-radius:var(--vipach-media-radius)}
+.app-footer-name{flex-wrap:wrap;gap:4px 8px;line-height:1.45;white-space:normal}
+.app-footer-name>span:first-child,.app-footer-name>*:first-child,.app-footer-name strong{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.app-footer-sub{flex-wrap:wrap;gap:4px 6px;line-height:1.4}
+.panel-header,.stitle{line-height:1.35}
+.help-section+.help-section{margin-block-start:1.1rem}
+.help-step-txt{min-inline-size:0}
+.help-step-txt strong,.help-step-txt span{overflow-wrap:anywhere}
+@media(max-width:360px){.hdr{padding-inline:8px;gap:4px}.hdr-right{gap:4px}.lang-btn{padding-inline:4px}}
+
+@media(max-width:360px){.hdr>.logo{min-inline-size:0;flex:1 1 auto}.hdr .logo-text{font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.hdr-right{flex:0 0 auto}.hdr-right :is(#btnRec,#btnDL){padding-inline:6px}}
