@@ -9,3 +9,5 @@
 .help-step-txt{min-inline-size:0}
 .help-step-txt strong,.help-step-txt span{overflow-wrap:anywhere}
 @media(max-width:360px){.hdr{padding-inline:8px;gap:4px}.hdr-right{gap:4px}.lang-btn{padding-inline:4px}}
+
+@media(max-width:360px){.hdr>.logo{min-inline-size:0;flex:1 1 auto}.hdr .logo-text{font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.hdr-right{flex:0 0 auto}.hdr-right :is(#btnRec,#btnDL){padding-inline:6px}}
