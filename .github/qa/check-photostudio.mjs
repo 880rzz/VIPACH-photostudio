@@ -21,8 +21,11 @@ for (const locale of ['hu','en','de-AT']) {
   const block = privacy.match(new RegExp('<section[^>]+lang="' + locale + '">([\\s\\S]+?)<\\/section>'))?.[1] ?? '';
   assert.match(block, /GitHub Pages/);
   assert.match(block, /ZVR.*079797621/);
-  assert.match(block, /mailto:office@vipach\.at/);
+  assert.match(block, /mailto:iroda@kozpontiszovetseg\.at/);
+  assert.match(block, /mailto:vipach@ukkv\.at/);
 }
+assert.equal((html.match(/mailto:vipach@ukkv\.at/g) ?? []).length, 2);
+assert.doesNotMatch(html + privacy, /hello@norbertbanhalmi\.com|office@vipach\.at/i);
 assert.doesNotMatch(html, /fonts\.(?:googleapis|gstatic)\.com|api\.counterapi\.dev|img-expand-btn/);
 for (const [index, script] of [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].entries()) {
   if (script[1].trim()) new Script(script[1], { filename: 'index.html script ' + (index + 1) });
